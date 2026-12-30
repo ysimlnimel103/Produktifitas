@@ -237,6 +237,7 @@
   </style>
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="icon-192.png" />
+  <style>#mainContent{min-width:0;overflow-x:clip}#mainContent input,#mainContent select,#mainContent textarea{min-width:0;max-width:100%}</style>
 </head>
 
 <body class="overflow-x-hidden bg-linen text-ink dark:bg-obsidian dark:text-[#F3EFEA] antialiased selection:bg-sage/20">
@@ -2604,7 +2605,11 @@
 
         // Berjalan normal atau menghentak lebih cepat saat marah
         const step = moodInfo.angry ? 4.2 : 3.0;
-        catRuntime.walkerX += catRuntime.walkerDir * step;
+        if (!moodInfo.angry && !(catRuntime.rest > 0) && Math.random() < 0.08) catRuntime.rest = 2 + Math.floor(Math.random() * 3);
+        const resting = !moodInfo.angry && catRuntime.rest > 0;
+        if (resting) catRuntime.rest--;
+        document.getElementById('catWalkerTrack')?.classList.toggle('ph-rest', resting);
+        catRuntime.walkerX += resting ? 0 : catRuntime.walkerDir * step;
         if (catRuntime.walkerX >= 52) {
           catRuntime.walkerX = 52;
           catRuntime.walkerDir = -1;
@@ -2638,13 +2643,14 @@
         if (wrap) wrap.style.left = `${catRuntime.walkerX.toFixed(1)}%`;
         if (btn) {
           const glasses = studyTimer.running && studyTimer.mode === 'focus';
-          btn.innerHTML = renderWalkerCatSvg({
+          const art = renderWalkerCatSvg({
             coat: catPrefs.coat,
             mood: moodInfo.mood,
             sleeping: false,
             glasses,
             dir: catRuntime.walkerDir
           });
+          if (btn.phArt !== art) { btn.innerHTML = art; btn.phArt = art; }
         }
       }, 950);
     }
@@ -3507,13 +3513,13 @@
 
       return `
         <div class="space-y-3">
-          <div class="flex items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="inline-flex rounded-2xl border border-line dark:border-dline bg-paper dark:bg-charcoal p-1">
               ${[['summary','Ringkas'],['tx','Transaksi'],['goals','Target']].map(([id, lbl]) => `
                 <button type="button" data-fin-sub="${id}" class="rounded-xl px-3 py-1.5 text-xs ${ui.finSubTab === id ? 'bg-sage text-white font-bold' : 'text-muted font-semibold'}">${lbl}</button>
               `).join('')}
             </div>
-            <input id="finMonthPick" type="month" value="${mk}" class="rounded-xl border border-line dark:border-dline bg-paper dark:bg-charcoal px-2 py-1.5 text-[11px] font-semibold" />
+            <input id="finMonthPick" type="month" value="${mk}" class="min-w-0 flex-1 basis-36 rounded-xl border border-line dark:border-dline bg-paper dark:bg-charcoal px-2 py-1.5 text-[11px] font-semibold" />
           </div>
           ${subHtml}
         </div>
@@ -5691,6 +5697,35 @@
   window.addEventListener('pointerup', release);
   window.addEventListener('pointercancel', release);
   track.addEventListener('click', e => { if (swallow || busy) { e.stopPropagation(); e.preventDefault(); } }, true);
+})();
+</script>
+<style>
+  #catWalkerWrap{transition:left .96s linear!important}
+  #catWalkerTrack .cat-leg-a,#catWalkerTrack .cat-leg-b{transform-box:fill-box;transform-origin:50% 15%;animation:phStep .64s ease-in-out infinite}
+  #catWalkerTrack .cat-leg-b{animation-delay:-.32s}
+  #catWalkerTrack .cat-walk-bob{animation:phBob .64s ease-in-out infinite}
+  #catWalkerTrack.ph-rest .cat-leg-a,#catWalkerTrack.ph-rest .cat-leg-b{animation:none}
+  #catWalkerTrack.ph-rest .cat-walk-bob{animation:phBob 2.4s ease-in-out infinite}
+  @keyframes phStep{0%,100%{transform:rotate(16deg)}50%{transform:rotate(-16deg) translateY(-1.5px)}}
+  @keyframes phBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.5px)}}
+</style>
+<script>
+/* Jaga posisi Mochi saat digambar ulang, supaya tidak melompat */
+(function () {
+  const base = renderCatWalker;
+  renderCatWalker = function () {
+    const old = document.getElementById('catWalkerWrap');
+    const from = old ? old.offsetLeft : null;
+    base();
+    const w = document.getElementById('catWalkerWrap');
+    if (!w || from === null) return;
+    const to = w.style.left;
+    w.style.setProperty('transition', 'none', 'important');
+    w.style.left = from + 'px';
+    void w.offsetWidth;
+    w.style.removeProperty('transition');
+    w.style.left = to;
+  };
 })();
 </script>
 </body>
